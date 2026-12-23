@@ -40,7 +40,9 @@
   gap: 1px;
   grid-area: board;
   grid-template-columns: repeat(5, var(--sq));
+  isolation: isolate;
   overflow: hidden;
+  position: relative;
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
@@ -117,6 +119,14 @@
 }
 
 .board.over .ps-dot { opacity: 0.8; }
+
+/* A piece just taken, on its way off the board (app.js adds these). */
+.square.ghost {
+  background: none;
+  pointer-events: none;
+  position: absolute;
+  z-index: 1;
+}
 
 /* ---------- cards ---------- */
 

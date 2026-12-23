@@ -125,7 +125,7 @@ function render(minnie) {
     else if (best && i === best.to) cls += ` ps-dot--ghost is-suggested ${COLOR_CLASS[s]}${O.isMaster(state.b[best.from]) ? " master" : ""}`;
     if (best && piece !== "." && (i === best.from || i === best.to)) cls += " is-suggested";
     dot.className = cls;
-    dot.innerHTML = O.isMaster(piece) ? CROWN : "";
+    if (!!dot.firstChild !== O.isMaster(piece)) dot.innerHTML = O.isMaster(piece) ? CROWN : "";
     el.classList.toggle("empty", piece === ".");
     el.classList.toggle("last", !!last && (i === last.from || i === last.to));
     el.classList.toggle("is-picked", i === picked);
@@ -216,6 +216,77 @@ function hintText(minnie, state, player, { over, aiTurn, swapOnly }) {
   return `${swap}Best move, looking ${scores[0].depth === 1 ? "1 move" : `${scores[0].depth} moves`} ahead: ${what}.`;
 }
 
+/* ---------- showing a move happen ---------- */
+
+/** How many times normal speed to play: the switch in the header (speed.js, shared by all the apps). */
+const rate = () => window.AnimationSpeed?.rate() ?? 1;
+const isCalm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+let played = null; // the move just tapped in, for animate()
+let seen = null;   // the last step drawn, so only a new move is animated
+let moving = [];   // the animations running now
+
+function run(el, frames, options) {
+  const a = el.animate(frames, { fill: "backwards", ...options });
+  a.playbackRate = rate();
+  moving.push(a);
+  return a;
+}
+
+/** Stop what's playing: the board is up to date already, so it's just drawn as it is. */
+function stopMoving() {
+  moving.forEach((a) => a.cancel());
+  moving = [];
+}
+
+/** How far to move `el` so it's over `other`. */
+function wayTo(el, other) {
+  const a = el.getBoundingClientRect(), b = other.getBoundingClientRect();
+  const zoom = a.width / el.offsetWidth; // Playset makes everything bigger on a big screen
+  return `translate(${(b.left - a.left) / zoom}px, ${(b.top - a.top) / zoom}px)`;
+}
+
+/**
+ * Show the last move happening: the piece slides over, a piece it takes goes as it gets there, then the
+ * card it used trades places with the spare. The table underneath is already up to date. Only for a
+ * new move, not for Undo, editing or a reload.
+ */
+function animate(minnie) {
+  const { history } = minnie;
+  const now = history[history.length - 1], before = history[history.length - 2];
+  if (now === seen) return; // only a setting changed
+  const isNew = !!before && before === seen, mine = played;
+  seen = now;
+  played = null;
+  stopMoving();
+  if (!isNew || isCalm()) return;
+  const move = mine || O.lastMove(history);
+  if (!move) return; // the board was edited, or the turn handed over
+  const SLIDE = 380, SWAP = 460, slide = move.from < 0 ? 0 : SLIDE;
+
+  if (slide) {
+    const to = cells[move.to], piece = before.state.b[move.to];
+    run(to.firstChild, [{ transform: wayTo(to, cells[move.from]), zIndex: 2 }, { transform: "none", zIndex: 2 }], { duration: SLIDE, easing: "ease-in-out" });
+    if (piece !== ".") {
+      const ghost = document.createElement("div");
+      ghost.className = "square ghost";
+      ghost.setAttribute("aria-hidden", "true");
+      ghost.innerHTML = `<span class="ps-dot ${COLOR_CLASS[O.sideOf(piece)]}${O.isMaster(piece) ? " master" : ""}">${O.isMaster(piece) ? CROWN : ""}</span>`;
+      ghost.style.left = to.offsetLeft + "px";
+      ghost.style.top = to.offsetTop + "px";
+      boardEl.append(ghost);
+      const gone = run(ghost, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(0.6)" }], { delay: SLIDE - 200, duration: 190, easing: "ease-in", fill: "both" });
+      gone.onfinish = gone.oncancel = () => ghost.remove();
+    }
+  }
+  // Each card goes from where it was. A hand is kept in order, so the card that stays may shift along too.
+  const ways = places.map((el, slot) => wayTo(el, places[before.state.c.indexOf(now.state.c[slot])]));
+  places.forEach((el, slot) => {
+    if (before.state.c[slot] === now.state.c[slot]) return;
+    run(el, [{ transform: ways[slot] }, { transform: "none" }], { delay: slide, duration: SWAP, easing: "ease-in-out" });
+  });
+  minnie.minMoveTime = (slide + SWAP + 250) / rate(); // MinnieMax's next move waits for this one to play out
+}
+
 /* ---------- thinking ---------- */
 
 function think(minnie) {
@@ -236,6 +307,7 @@ function play(minnie, move) {
   const { state, player } = current(minnie);
   if (!O.isLegal(state, player, move)) return false;
   const next = O.getNextState(state, player, move);
+  played = move;
   minnie.pushState(next.state, next.player); // onChange thinks about the new board
   return true;
 }
@@ -310,6 +382,7 @@ new MinnieMax({
   onChange: ({ minnie }) => {
     minnie.initialState = O.initialState(); // the next New Game gets new cards
     think(minnie);
+    animate(minnie);
   },
   onReady: ({ minnie }) => {
     boardEl.addEventListener("click", (e) => {
@@ -333,12 +406,14 @@ new MinnieMax({
       if (el && minnie.editing && slotAt >= 0) setCard(minnie, Number(el.dataset.card));
     });
     flipEl.addEventListener("click", () => {
+      stopMoving();
       turnAround(!flipped);
       Playset.store.write(FLIP_KEY, flipped);
       render(minnie);
     });
     undoEl.addEventListener("click", () => minnie.undo());
     turnEl.addEventListener("click", () => minnie.switchTurn());
+    editEl.addEventListener("click", stopMoving);
     editEl.addEventListener("click", () => (minnie.editing ? stopEditing(minnie) : startEditing(minnie)));
     window.OnitamaApp = {
       minnie, play, tap,

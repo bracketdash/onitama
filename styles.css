@@ -187,23 +187,3 @@
 }
 
 .picker .card.in-use:not(.is-picked) { background: var(--ps-surface-3); }
-
-/* ---------- the rest ---------- */
-
-.hint {
-  margin: var(--ps-space-4) 6px 0;
-  min-height: 2.8em;
-  text-align: center;
-}
-
-.tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ps-space-2);
-  justify-content: center;
-  margin-top: var(--ps-space-4);
-}
-
-@media (min-width: 960px) {
-  .ps-pane > .tools { margin-top: 0; }
-}

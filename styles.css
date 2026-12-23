@@ -1,0 +1,209 @@
+/* Onitama Helper: only what's particular to this app.
+   The frame, controls, pieces and the turn line come from Playset (playset.css). */
+
+/* ---------- the table ----------
+   Red's cards above the board, blue's below, and the spare beside it. */
+
+.table {
+  --sq: 52px;
+  --card: 74px;
+  display: grid;
+  gap: 10px;
+  grid-template-areas: "red red" "board spare" "blue blue";
+  grid-template-columns: auto var(--card);
+  justify-content: center;
+  margin: 4px 0 0;
+}
+
+.hand {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  /* Over the board, not the board and the spare. */
+  padding-right: calc(var(--card) + 10px);
+}
+
+.hand.red { grid-area: red; }
+.hand.blue { grid-area: blue; }
+.spare { align-self: center; grid-area: spare; }
+
+/* ---------- board ---------- */
+
+.board {
+  --mat: var(--ps-wood);
+  background: var(--ps-wood-edge);
+  border-radius: var(--ps-radius);
+  box-shadow: 0 0 0 4px var(--ps-surface-3);
+  display: grid;
+  gap: 1px;
+  grid-area: board;
+  grid-template-columns: repeat(5, var(--sq));
+  overflow: hidden;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  width: fit-content;
+}
+
+.square {
+  --ps-ring-gap: var(--mat);
+  align-items: center;
+  background: var(--mat);
+  display: flex;
+  height: var(--sq);
+  justify-content: center;
+  position: relative;
+  transition: background-color var(--ps-ease);
+  width: var(--sq);
+}
+
+/* The temples, where the masters start. */
+.square.temple { background: color-mix(in srgb, var(--ps-piece-red) 26%, var(--mat)); }
+.square.temple.blue { background: color-mix(in srgb, var(--ps-piece-blue) 30%, var(--mat)); }
+
+.square > .ps-dot {
+  --ps-dot-size: 30px;
+  align-items: center;
+  color: #fff;
+  display: inline-flex;
+  justify-content: center;
+}
+
+.square > .ps-dot.master { --ps-dot-size: 42px; }
+
+.square > .ps-dot > svg {
+  height: 60%;
+  width: 60%;
+}
+
+.square.empty > .ps-dot:not(.ps-dot--ghost) { visibility: hidden; }
+
+.square.is-picked { background: color-mix(in srgb, var(--ps-accent) 40%, var(--mat)); }
+
+.square.target::after {
+  background: var(--ps-piece-dark);
+  border-radius: 50%;
+  content: "";
+  height: 12px;
+  position: absolute;
+  width: 12px;
+}
+
+/* A target with a piece on it gets a ring instead, so the piece can still be seen. */
+.square.target:not(.empty)::after {
+  background: none;
+  border: 3px solid var(--ps-piece-dark);
+  height: calc(100% - 8px);
+  width: calc(100% - 8px);
+}
+
+.board:not(.over) .square:not(:disabled):hover { background: color-mix(in srgb, var(--ps-accent) 20%, var(--mat)); }
+
+.square:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.square:focus-visible {
+  outline: 3px solid var(--ps-accent);
+  outline-offset: -3px;
+}
+
+.board.editing {
+  outline: 2px dashed var(--ps-accent);
+  outline-offset: 5px;
+}
+
+.board.over .ps-dot { opacity: 0.8; }
+
+/* ---------- cards ---------- */
+
+.card {
+  align-items: center;
+  background: var(--ps-surface);
+  border: 1px solid var(--ps-line-strong);
+  border-radius: var(--ps-radius);
+  box-shadow: none;
+  color: var(--ps-ink);
+  display: flex;
+  flex-direction: column;
+  font-family: var(--ps-font);
+  font-size: var(--ps-text-xs);
+  font-weight: var(--ps-weight-bold);
+  gap: 4px;
+  height: auto;
+  line-height: 1.2;
+  padding: 5px 5px 6px;
+  width: var(--card, 74px);
+}
+
+.card svg {
+  display: block;
+  height: 54px;
+  width: 54px;
+}
+
+.card .sq { fill: var(--ps-surface-3); }
+.card .you { fill: var(--ps-ink); }
+.card .go { fill: var(--ps-accent); }
+.card.for-r .go { fill: var(--ps-piece-red); }
+.card.for-b .go { fill: var(--ps-piece-blue); }
+
+.card:disabled {
+  background: var(--ps-surface);
+  color: var(--ps-ink);
+  cursor: default;
+  opacity: 1;
+}
+
+.card.is-suggested {
+  border-color: var(--ps-accent);
+  box-shadow: 0 0 0 2px var(--ps-accent);
+}
+
+.card.is-picked {
+  background: var(--ps-accent-soft);
+  border-color: var(--ps-accent);
+}
+
+@media (hover: hover) {
+  .card:not(:disabled):hover { background: var(--ps-surface-2); }
+}
+
+/* While editing: every card, to put in the place that's picked. */
+.picker {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: var(--ps-space-3);
+}
+
+.picker[hidden] { display: none; }
+.picker .card { width: 100%; }
+
+.picker .card svg {
+  height: 40px;
+  width: 40px;
+}
+
+.picker .card.in-use:not(.is-picked) { background: var(--ps-surface-3); }
+
+/* ---------- the rest ---------- */
+
+.hint {
+  margin: var(--ps-space-4) 6px 0;
+  min-height: 2.8em;
+  text-align: center;
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ps-space-2);
+  justify-content: center;
+  margin-top: var(--ps-space-4);
+}
+
+@media (min-width: 960px) {
+  .ps-pane > .tools { margin-top: 0; }
+}

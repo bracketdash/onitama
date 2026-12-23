@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Onitama Helper</title>
+    <meta name="description" content="Play Onitama, or set up a game in progress with its cards, and see the best move: MinnieMax looks ahead to find it, or plays either side." />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/playset@1/playset.css" />
+    <link rel="stylesheet" href="styles.css" />
+    <script>try { document.documentElement.dataset.psTheme = localStorage.getItem("ps-theme") || "auto"; } catch (e) { document.documentElement.dataset.psTheme = "auto"; }</script>
+    <meta name="theme-color" content="#28343f" />
+  </head>
+  <body>
+    <main class="ps-app">
+      <header class="ps-header">
+        <h1>Onitama Helper</h1>
+        <div class="ps-header__tools">
+          <ps-help>
+            <h2>How to play Onitama</h2>
+            <p>Onitama is a short game of moving and capturing for two players, a little like chess. How the pieces move depends on the cards you hold, and the cards keep changing hands.</p>
+            <h3>The board</h3>
+            <p>Play is on a 5 by 5 board. Each player has a <b>master</b> (the piece with a crown) and four students, along the row nearest them. The master starts in the middle, on its <b>temple</b>.</p>
+            <h3>The cards</h3>
+            <p>Five cards are used in each game: two for each player, and a spare beside the board. The dark square on a card is your piece, and the colored ones are where it can go.</p>
+            <h3>How a turn works</h3>
+            <ol>
+              <li>Pick one of your two cards, and move one of your pieces the way it shows. Pieces jump over anything between.</li>
+              <li>If you land on an enemy piece, it's taken off the board. You can't land on your own.</li>
+              <li>Swap the card you used for the spare. The one you used is what your opponent picks up next.</li>
+            </ol>
+            <p>Masters and students move the same way. If none of your pieces can move, you still have to swap a card.</p>
+            <h3>Winning</h3>
+            <p>Take the other master, or move your own master onto the other temple.</p>
+            <h3>Tips</h3>
+            <ul>
+              <li>Every card you use is one you give away. Before you play it, look at what your opponent could do with it.</li>
+              <li>You can always see which moves your opponent has, so check that your master is safe from both of their cards.</li>
+              <li>A master that comes forward is a threat to walk into the temple as well as a target.</li>
+            </ul>
+          </ps-help>
+          <ps-theme-toggle></ps-theme-toggle>
+        </div>
+      </header>
+      <div class="ps-container ps-panes">
+        <div class="ps-pane">
+          <p class="ps-turn" id="status" aria-live="polite"></p>
+          <div class="table">
+            <div class="hand red" id="hand-r" role="group" aria-label="Red's cards"></div>
+            <div class="board" id="board" role="group" aria-label="Board"></div>
+            <div class="spare" id="spare" role="group" aria-label="The spare card"></div>
+            <div class="hand blue" id="hand-b" role="group" aria-label="Blue's cards"></div>
+          </div>
+          <p class="hint ps-hint" id="hint"></p>
+          <div class="picker" id="picker" role="group" aria-label="Cards to choose from" hidden></div>
+        </div>
+        <div class="ps-pane ps-pane--middle">
+          <div class="tools">
+            <button type="button" id="switch-turn"></button>
+            <button type="button" id="edit">Edit board</button>
+          </div>
+          <div class="minniemax"></div>
+        </div>
+      </div>
+    </main>
+    <script src="https://cdn.jsdelivr.net/npm/playset@1/playset.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/playset@1/plugins/utils/playset-utils.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/minnie-max@7/minnie-max.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/minnie-max@7/minnie-max-controls.js"></script>
+    <script src="onitama.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

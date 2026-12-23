@@ -167,9 +167,22 @@
 
   const keyOf = (state, player) => state.b + state.c.join() + player;
 
+  /**
+   * The move that led to the last step of a game, to mark it on the board. null when there isn't one
+   * to show: a new game, or a board that was edited.
+   */
+  function lastMove(history) {
+    const [before, now] = history.length > 1 ? history.slice(-2) : [];
+    if (!before) return null;
+    return getMoves(before.state, before.player).find((m) => {
+      const { state } = getNextState(before.state, before.player, m);
+      return state.b === now.state.b && state.c.join() === now.state.c.join();
+    }) || null;
+  }
+
   const api = {
     SIDE, SIZE, WIN, NAMES, CARDS, START, TEMPLE, REACH, symbolOf, other, enemy, sideOf, isMaster, isOver, handOf, deal, tidy,
-    initialState, movesFor, getMoves, isLegal, winner, getNextState, stateFor, isBoard, normalize, promise, getStateScore, outcome, keyOf,
+    initialState, movesFor, getMoves, isLegal, winner, getNextState, stateFor, isBoard, normalize, promise, getStateScore, outcome, keyOf, lastMove,
   };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.Onitama = api;

@@ -1,5 +1,5 @@
 const O = window.Onitama;
-const STORAGE_KEY = "onitama";
+const STORAGE_KEY = "onitama", FLIP_KEY = "onitama-flipped";
 const NEXT_PIECE = { ".": "b", b: "B", B: "r", r: "R", R: "." };
 const COLOR_CLASS = { b: "ps-dot--blue", r: "ps-dot--red" };
 const PIECE_NAME = { b: "blue student", B: "blue master", r: "red student", R: "red master" };
@@ -9,6 +9,8 @@ const SPARE = 4; // the spare card's place in a state's cards; blue's are 0 and 
 const boardEl = document.getElementById("board");
 const statusEl = document.getElementById("status");
 const hintEl = document.getElementById("hint");
+const flipEl = document.getElementById("flip");
+const undoEl = document.getElementById("undo");
 const turnEl = document.getElementById("switch-turn");
 const editEl = document.getElementById("edit");
 const pickerEl = document.getElementById("picker");
@@ -20,6 +22,7 @@ let picked = -1;     // the square of the piece being moved
 let card = -1;       // the card being used, if one was picked
 let aimed = -1;      // a square both cards reach, waiting for one of them to be picked
 let cells = [];
+let flipped = false; // is the board turned around, for someone sitting on the other side?
 
 /* ---------- the position ---------- */
 
@@ -34,10 +37,27 @@ const shown = (minnie) => (minnie.editing ? { state: { b: minnie.editing.state.b
 /** Can the edited board be kept? A finished game may have a master missing, so leaving it as it was is fine. */
 const canKeep = (minnie) => O.isBoard(minnie.editing.state.b) || minnie.editing.state.b === current(minnie).state.b;
 
+/* ---------- which way up ---------- */
+
+/** The squares in the order they're on the screen. */
+const inOrder = () => (flipped ? cells.slice().reverse() : cells);
+
+/** Show the table from Blue's side (false) or Red's (true), each side's cards next to it. */
+function turnAround(way) {
+  flipped = way;
+  boardEl.append(...inOrder());
+  tableEl.classList.toggle("flipped", flipped);
+  // Tab goes down the screen: the far side's cards, the board, the spare, the near side's cards.
+  const hands = [document.getElementById("hand-r"), document.getElementById("hand-b")];
+  tableEl.prepend(hands[flipped ? 1 : 0]);
+  tableEl.append(hands[flipped ? 0 : 1]);
+  drawPicker();
+}
+
 /* ---------- the keyboard ---------- */
 
 // Arrow keys go to the next place that can be used, and the keyboard keeps its place when one turns off.
-const keys = Playset.grid.keys(boardEl, { cells: () => cells, cols: 5 });
+const keys = Playset.grid.keys(boardEl, { cells: () => inOrder(), cols: 5 });
 
 /* ---------- drawing ---------- */
 
@@ -53,9 +73,9 @@ function buildBoard() {
   });
 }
 
-/** A card's little grid. Red's are turned around, so they match the way red's pieces go on the board. */
+/** A card's little grid. The far side's are turned around, so they match the way its pieces go on the board. */
 function gridOf(index, side) {
-  const way = side === "r" ? -1 : 1;
+  const way = (side === "r") !== flipped ? -1 : 1;
   const go = new Set(O.CARDS[index].moves.map(([right, forward]) => (2 - forward * way) * 5 + 2 + right * way));
   return '<svg viewBox="0 0 54 54" aria-hidden="true">' + Array.from({ length: 25 }, (_, i) =>
     `<rect class="sq${i === 12 ? " you" : go.has(i) ? " go" : ""}" x="${(i % 5) * 11}" y="${Math.floor(i / 5) * 11}" width="10" height="10" rx="1.5"/>`).join("") + "</svg>";
@@ -75,7 +95,10 @@ function buildCards() {
       places[slot] = el;
     }
   }
-  pickerEl.innerHTML = O.CARDS.map((_, i) => `<button type="button" class="card" data-card="${i}">${cardMarkup(i, "b")}</button>`).join("");
+}
+
+function drawPicker() {
+  pickerEl.innerHTML = O.CARDS.map((_, i) => `<button type="button" class="card" data-card="${i}">${cardMarkup(i, flipped ? "r" : "b")}</button>`).join("");
 }
 
 function render(minnie) {
@@ -92,6 +115,8 @@ function render(minnie) {
   const targets = new Set(picked < 0 ? [] : usable.filter((m) => m.from === picked && (aimed < 0 || m.to === aimed)).map((m) => m.to));
   const movable = new Set(usable.map((m) => m.from));
 
+  const last = minnie.editing ? null : O.lastMove(minnie.history);
+
   cells.forEach((el, i) => {
     const piece = state.b[i];
     const dot = el.firstChild;
@@ -102,6 +127,7 @@ function render(minnie) {
     dot.className = cls;
     dot.innerHTML = O.isMaster(piece) ? CROWN : "";
     el.classList.toggle("empty", piece === ".");
+    el.classList.toggle("last", !!last && (i === last.from || i === last.to));
     el.classList.toggle("is-picked", i === picked);
     el.classList.toggle("target", targets.has(i));
     const tappable = !!minnie.editing || targets.has(i) || movable.has(i);
@@ -114,6 +140,8 @@ function render(minnie) {
     else if (targets.has(i)) label += ", move here";
     else if (best && i === best.from) label += ", best move: this piece";
     else if (best && i === best.to) label += ", best move: to here";
+    if (last && i === last.to) label += ", last move: to here";
+    else if (last && i === last.from) label += ", last move: from here";
     el.setAttribute("aria-label", label);
   });
 
@@ -149,6 +177,7 @@ function render(minnie) {
   else statusEl.innerHTML = `<span class="ps-dot ${COLOR_CLASS[s]}"></span>${O.NAMES[s]} to move`;
 
   hintEl.textContent = hintText(minnie, state, player, { over, aiTurn, swapOnly });
+  undoEl.disabled = !minnie.canUndo();
   turnEl.textContent = `${O.NAMES[O.symbolOf(O.other(player))]}'s turn instead`;
   turnEl.disabled = aiTurn || over;
   editEl.textContent = minnie.editing ? "Done" : "Edit board";
@@ -263,6 +292,7 @@ function stopEditing(minnie) {
 
 buildBoard();
 buildCards();
+turnAround(Playset.store.read(FLIP_KEY, false) === true);
 
 new MinnieMax({
   el: document.querySelector(".minniemax"),
@@ -302,6 +332,12 @@ new MinnieMax({
       const el = e.target.closest("[data-card]");
       if (el && minnie.editing && slotAt >= 0) setCard(minnie, Number(el.dataset.card));
     });
+    flipEl.addEventListener("click", () => {
+      turnAround(!flipped);
+      Playset.store.write(FLIP_KEY, flipped);
+      render(minnie);
+    });
+    undoEl.addEventListener("click", () => minnie.undo());
     turnEl.addEventListener("click", () => minnie.switchTurn());
     editEl.addEventListener("click", () => (minnie.editing ? stopEditing(minnie) : startEditing(minnie)));
     window.OnitamaApp = {

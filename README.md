@@ -1,9 +1,9 @@
 # Onitama Helper
 
 1. Go here: https://bracketdash.github.io/onitama/
-2. Play the game as normal: tap a piece, then where to move it. Blue goes first, from the bottom of the board, and the cards are swapped for you. If both of your cards go to that square, tap the one to use. Tap a card first to see only its moves.
+2. Play the game as normal: tap a piece, then where to move it. Blue goes first, from the bottom of the board, and the cards are swapped for you. If both of your cards go to that square, tap the one to use. Tap a card first to see only its moves. The last move is marked in yellow, where the piece was and where it went. Sitting on Red's side? Tap the arrows above the board to turn it around, cards and all.
 3. See the best next move: the ringed card moves the ringed piece to the faint one, or takes the other ringed piece. The hint says how the game will go: a forced win (and how soon), or the best try when it's lost.
-4. To match a game already in progress, tap Edit board. Tap a square to change it (blue student, blue master, red student, red master, empty), or tap a card and then the one that should be there. Then tap Done. Switch whose turn it is at any time and undo moves. Each new game deals five new cards.
+4. To match a game already in progress, tap Edit board. Tap a square to change it (blue student, blue master, red student, red master, empty), or tap a card and then the one that should be there. Then tap Done. Switch whose turn it is at any time and undo moves (on a phone, with the arrow beside whose turn it is). Each new game deals five new cards.
 5. Or play against MinnieMax: the control bar has a row for each player: P1 for Blue (who moves first) and P2 for Red. Choose Low, Mid or High in one row and MinnieMax plays that side by itself, thinking that hard; Manual, the default, is you. *Highlight best move*, under the rows, shows you the best move on your turns; untick it to play on your own. Choose an effort in both rows to watch MinnieMax play itself.
 
 ## How it works
@@ -18,4 +18,4 @@ The suggestions come from [MinnieMax](https://github.com/bracketdash/minnie-max)
 
 [MinnieMax](https://bracketdash.github.io/minnie-max/) does the thinking and draws the control bar, and [Playset](https://bracketdash.github.io/playset/) draws the page: its stylesheet, the pieces, the help window and the light / dark / system switch. Playset's utils plugin deals the cards and moves between squares with the arrow keys. All of it loads from jsDelivr, so the folder is just the page, `app.js` (the page's code), `onitama.js` (the rules and scoring) and `styles.css`. Open `index.html` straight from disk, or see it live.
 
-Tests: `npm install`, then `npm test`. `tests/onitama.test.js` checks the cards, moves for both sides, swapping cards (with and without a move to make), both ways to win and old saves, checks MinnieMax against a plain search on positions with a forced result, and plays random games.
+Tests: `npm install`, then `npm test`. `tests/onitama.test.js` checks that the last move is found in random games. It also checks the cards, moves for both sides, swapping cards (with and without a move to make), both ways to win and old saves, checks MinnieMax against a plain search on positions with a forced result, and plays random games.

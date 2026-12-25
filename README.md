@@ -1,4 +1,4 @@
-# Onitama Helper
+# Onitama Trainer
 
 1. Go here: https://bracketdash.github.io/onitama/
 2. Play the game as normal: tap a piece, then where to move it. Blue goes first, from the bottom of the board, and the cards are swapped for you. If both of your cards go to that square, tap the one to use. Tap a card first to see only its moves. The piece slides over, then the card it used trades places with the spare. The last move is marked in yellow, where the piece was and where it went. The arrow at the top right switches between normal and fast animations. (If your device is set to reduce motion, the pieces and cards just change places.) Sitting on Red's side? Tap the arrows above the board to turn it around, cards and all.

@@ -17,6 +17,7 @@ const pickerEl = document.getElementById("picker");
 const tableEl = document.querySelector(".table");
 
 let slotAt = -1;     // which card is being changed while the board is being edited
+let tools = null;    // the buttons beside the board
 let scores = null;   // every move with its score, best first, for the position shown
 let picked = -1;     // the square of the piece being moved
 let card = -1;       // the card being used, if one was picked
@@ -34,8 +35,6 @@ const current = (minnie) => {
 /** What the board shows: the game, or the board being edited. */
 const shown = (minnie) => (minnie.editing ? { state: { b: minnie.editing.state.b, c: minnie.editing.state.c, w: "" }, player: minnie.editing.player } : current(minnie));
 
-/** Can the edited board be kept? A finished game may have a master missing, so leaving it as it was is fine. */
-const canKeep = (minnie) => O.isBoard(minnie.editing.state.b) || minnie.editing.state.b === current(minnie).state.b;
 
 /* ---------- which way up ---------- */
 
@@ -177,12 +176,7 @@ function render(minnie) {
   else statusEl.innerHTML = `<span class="ps-dot ${COLOR_CLASS[s]}"></span>${O.NAMES[s]} to move`;
 
   hintEl.textContent = hintText(minnie, state, player, { over, aiTurn, swapOnly });
-  undoEl.disabled = !minnie.canUndo();
-  turnEl.textContent = `${O.NAMES[O.symbolOf(O.other(player))]}'s turn instead`;
-  turnEl.disabled = aiTurn || over;
-  editEl.textContent = minnie.editing ? "Done" : "Edit board";
-  editEl.disabled = minnie.editing ? !canKeep(minnie) : aiTurn;
-  editEl.classList.toggle("ps-btn--primary", !!minnie.editing);
+  tools?.show();
   tableEl.classList.toggle("editing", !!minnie.editing);
   keys.keep();
 }
@@ -190,7 +184,7 @@ function render(minnie) {
 function hintText(minnie, state, player, { over, aiTurn, swapOnly }) {
   const me = O.NAMES[O.symbolOf(player)], them = O.NAMES[O.symbolOf(O.other(player))];
   if (minnie.editing) {
-    if (!canKeep(minnie)) return "Each side needs one master, and four students at most.";
+    if (minnie.isEdited && !O.isBoard(minnie.editing.state.b)) return "Each side needs one master, and four students at most.";
     if (slotAt >= 0) return "Now tap the card that goes there.";
     return "Tap a square to change it: blue student, blue master, red student, red master, empty. Tap a card to change that. Tap Done when it all matches yours.";
   }
@@ -218,25 +212,10 @@ function hintText(minnie, state, player, { over, aiTurn, swapOnly }) {
 
 /* ---------- showing a move happen ---------- */
 
-/** How many times normal speed to play: the switch in the header (speed.js, shared by all the apps). */
-const rate = () => window.AnimationSpeed?.rate() ?? 1;
-const isCalm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 let played = null; // the move just tapped in, for animate()
-let seen = null;   // the last step drawn, so only a new move is animated
-let moving = [];   // the animations running now
+// The board is up to date before anything moves, so motion.stop() just leaves it as it is.
+const motion = Playset.motion();
 
-function run(el, frames, options) {
-  const a = el.animate(frames, { fill: "backwards", ...options });
-  a.playbackRate = rate();
-  moving.push(a);
-  return a;
-}
-
-/** Stop what's playing: the board is up to date already, so it's just drawn as it is. */
-function stopMoving() {
-  moving.forEach((a) => a.cancel());
-  moving = [];
-}
 
 /** How far to move `el` so it's over `other`. */
 function wayTo(el, other) {
@@ -250,22 +229,20 @@ function wayTo(el, other) {
  * card it used trades places with the spare. The table underneath is already up to date. Only for a
  * new move, not for Undo, editing or a reload.
  */
-function animate(minnie) {
-  const { history } = minnie;
-  const now = history[history.length - 1], before = history[history.length - 2];
-  if (now === seen) return; // only a setting changed
-  const isNew = !!before && before === seen, mine = played;
-  seen = now;
+function animate(minnie, { stepped, before }) {
+  if (!stepped) return; // only a setting changed
+  const mine = played;
   played = null;
-  stopMoving();
-  if (!isNew || isCalm()) return;
+  motion.stop();
+  if (!before || Playset.calm()) return;
+  const { history } = minnie, now = minnie.getState();
   const move = mine || O.lastMove(history);
   if (!move) return; // the board was edited, or the turn handed over
   const SLIDE = 380, SWAP = 460, slide = move.from < 0 ? 0 : SLIDE;
 
   if (slide) {
     const to = cells[move.to], piece = before.state.b[move.to];
-    run(to.firstChild, [{ transform: wayTo(to, cells[move.from]), zIndex: 2 }, { transform: "none", zIndex: 2 }], { duration: SLIDE, easing: "ease-in-out" });
+    motion.run(to.firstChild, [{ transform: wayTo(to, cells[move.from]), zIndex: 2 }, { transform: "none", zIndex: 2 }], { duration: SLIDE, easing: "ease-in-out" });
     if (piece !== ".") {
       const ghost = document.createElement("div");
       ghost.className = "square ghost";
@@ -274,7 +251,7 @@ function animate(minnie) {
       ghost.style.left = to.offsetLeft + "px";
       ghost.style.top = to.offsetTop + "px";
       boardEl.append(ghost);
-      const gone = run(ghost, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(0.6)" }], { delay: SLIDE - 200, duration: 190, easing: "ease-in", fill: "both" });
+      const gone = motion.run(ghost, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(0.6)" }], { delay: SLIDE - 200, duration: 190, easing: "ease-in", fill: "both" });
       gone.onfinish = gone.oncancel = () => ghost.remove();
     }
   }
@@ -282,19 +259,16 @@ function animate(minnie) {
   const ways = places.map((el, slot) => wayTo(el, places[before.state.c.indexOf(now.state.c[slot])]));
   places.forEach((el, slot) => {
     if (before.state.c[slot] === now.state.c[slot]) return;
-    run(el, [{ transform: ways[slot] }, { transform: "none" }], { delay: slide, duration: SWAP, easing: "ease-in-out" });
+    motion.run(el, [{ transform: ways[slot] }, { transform: "none" }], { delay: slide, duration: SWAP, easing: "ease-in-out" });
   });
-  minnie.minMoveTime = (slide + SWAP + 250) / rate(); // MinnieMax's next move waits for this one to play out
+  minnie.minMoveTime = (slide + SWAP + 250) / Playset.speed.rate(); // MinnieMax's next move waits for this one to play out
 }
 
 /* ---------- thinking ---------- */
 
 function think(minnie) {
-  scores = null;
   picked = card = aimed = -1;
-  render(minnie);
-  minnie.getSuggestions().then((moves) => {
-    if (!moves) return; // nothing to show, or the board has changed since
+  minnie.suggest((moves) => { // at once with none, then again with some to show
     scores = moves;
     render(minnie);
   });
@@ -359,7 +333,7 @@ function startEditing(minnie) {
 /** Keep the edited board as a new step, so Undo brings back the old one. */
 function stopEditing(minnie) {
   const { b, c } = minnie.editing.state;
-  if (canKeep(minnie)) minnie.stopEditing(O.stateFor(b, c));
+  minnie.stopEditing(O.stateFor(b, c));
 }
 
 buildBoard();
@@ -380,10 +354,10 @@ new MinnieMax({
     const ok = O.normalize(state);
     return !!state && ok.b === state.b && ok.w === state.w && Array.isArray(state.c) && ok.c.join() === state.c.join();
   },
-  onChange: ({ minnie }) => {
+  onChange: ({ minnie, ...change }) => {
     minnie.initialState = O.initialState(); // the next New Game gets new cards
     think(minnie);
-    animate(minnie);
+    animate(minnie, change);
   },
   onReady: ({ minnie }) => {
     boardEl.addEventListener("click", (e) => {
@@ -407,15 +381,20 @@ new MinnieMax({
       if (el && minnie.editing && slotAt >= 0) setCard(minnie, Number(el.dataset.card));
     });
     flipEl.addEventListener("click", () => {
-      stopMoving();
+      motion.stop();
       turnAround(!flipped);
       Playset.store.write(FLIP_KEY, flipped);
       render(minnie);
     });
-    undoEl.addEventListener("click", () => minnie.undo());
-    turnEl.addEventListener("click", () => minnie.switchTurn());
-    editEl.addEventListener("click", stopMoving);
-    editEl.addEventListener("click", () => (minnie.editing ? stopEditing(minnie) : startEditing(minnie)));
+    editEl.addEventListener("click", motion.stop);
+    tools = MinnieMax.bindTools(minnie, {
+      undo: undoEl, turn: turnEl, edit: editEl,
+      turnText: (player) => `${O.NAMES[O.symbolOf(player)]}'s turn instead`,
+      canTurn: () => !!minnie.editing || !(O.isOver(current(minnie).state) || minnie.isDrawByRepetition()),
+      canFinish: () => O.isBoard(minnie.editing.state.b),
+      onEdit: () => startEditing(minnie),
+      onDone: () => stopEditing(minnie),
+    });
     window.OnitamaApp = {
       minnie, play, tap,
       get scores() { return scores; },
